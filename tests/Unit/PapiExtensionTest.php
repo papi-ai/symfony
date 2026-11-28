@@ -43,6 +43,27 @@ describe('PapiExtension', function () {
         expect($container->get('papi.provider'))->toBe($container->get('papi.provider.test'));
     });
 
+    it('fails the container build for a setting the provider does not take', function () {
+        expect(fn () => compiledContainer([
+            'default_provider' => 'test',
+            'providers' => ['test' => ['api_key' => 'k', 'bogus_setting' => 1]],
+        ]))->toThrow(ConfigurationException::class, 'Provider "test" has no setting "bogus_setting". It takes: api_key, model.');
+    });
+
+    it('fails the container build for an unknown setting of an entry built by a driver', function () {
+        expect(fn () => compiledContainer([
+            'default_provider' => 'fast',
+            'providers' => ['fast' => ['driver' => TestProviderFactory::class, 'api_key' => 'k', 'modle' => 'small']],
+        ]))->toThrow(ConfigurationException::class, 'Provider "fast" has no setting "modle". It takes: api_key, model.');
+    });
+
+    it('fails the container build when a setting the provider needs is left out', function () {
+        expect(fn () => compiledContainer([
+            'default_provider' => 'test',
+            'providers' => ['test' => ['model' => 'm']],
+        ]))->toThrow(ConfigurationException::class, 'Provider "test" needs the "api_key" setting: Test key.');
+    });
+
     it('resolves environment variables in the settings when the provider is built', function () {
         $_SERVER['PAPI_TEST_KEY'] = 'from-the-environment';
 

@@ -15,13 +15,16 @@ declare(strict_types=1);
 namespace PapiAI\Symfony\Queue;
 
 use PapiAI\Core\Contracts\AgentInterface;
+use PapiAI\Core\Exception\AuthenticationException;
+use PapiAI\Core\Exception\ConfigurationException;
 use PapiAI\Core\JobStatus;
 use Psr\Container\ContainerInterface;
-use RuntimeException;
+use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
 use Throwable;
 
 /**
- * Runs a queued job on the agent it names and records how it went.
+ * Runs a queued job on the agent it names and records how it went. A failure is recorded and
+ * then passed on to Messenger, so a worker retries the job as its transport is configured to.
  *
  * Agents are the services tagged papi.agent: the bundle's own agent under AgentInterface and
  * Agent, and every service implementing AgentInterface under its service ID.
@@ -43,22 +46,36 @@ final class RunAgentJobHandler
         } catch (Throwable $failure) {
             $this->statuses->record(new JobStatus($message->jobId, JobStatus::FAILED, error: $failure->getMessage()));
 
-            return;
+            throw $this->asMessengerShouldSeeIt($failure);
         }
 
         $this->statuses->record(new JobStatus($message->jobId, JobStatus::COMPLETED, result: $response));
     }
 
+    /**
+     * A rejected key, a provider that cannot be built and a job naming no agent fail the same
+     * way on every attempt, so Messenger is told not to retry them. Anything else is rethrown
+     * as it is, for the transport's retry strategy to decide.
+     */
+    private function asMessengerShouldSeeIt(Throwable $failure): Throwable
+    {
+        if ($failure instanceof AuthenticationException || $failure instanceof ConfigurationException) {
+            return new UnrecoverableMessageHandlingException($failure->getMessage(), 0, $failure);
+        }
+
+        return $failure;
+    }
+
     private function agentNamed(string $id): AgentInterface
     {
         if (!$this->agents->has($id)) {
-            throw new RuntimeException(sprintf('No agent "%s" is registered. Implement AgentInterface on it, or tag it "papi.agent".', $id));
+            throw new UnrecoverableMessageHandlingException(sprintf('No agent "%s" is registered. Implement AgentInterface on it, or tag it "papi.agent".', $id));
         }
 
         $agent = $this->agents->get($id);
 
         if (!$agent instanceof AgentInterface) {
-            throw new RuntimeException(sprintf('Service "%s" is a %s, not an agent.', $id, get_debug_type($agent)));
+            throw new UnrecoverableMessageHandlingException(sprintf('Service "%s" is a %s, not an agent.', $id, get_debug_type($agent)));
         }
 
         return $agent;

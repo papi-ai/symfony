@@ -17,6 +17,7 @@ namespace PapiAI\Symfony\Queue;
 use PapiAI\Core\AgentJob;
 use PapiAI\Core\Contracts\QueueInterface;
 use PapiAI\Core\JobStatus;
+use Symfony\Component\Messenger\Exception\HandlerFailedException;
 use Symfony\Component\Messenger\MessageBusInterface;
 
 /**
@@ -38,7 +39,12 @@ class MessengerQueue implements QueueInterface
     {
         $jobId = bin2hex(random_bytes(16));
         $this->statuses->record(new JobStatus($jobId, JobStatus::PENDING));
-        $this->bus->dispatch(new RunAgentJob($jobId, $job));
+
+        try {
+            $this->bus->dispatch(new RunAgentJob($jobId, $job));
+        } catch (HandlerFailedException) {
+            // Handled in this process and failed: the handler has recorded why under this ID.
+        }
 
         return $jobId;
     }

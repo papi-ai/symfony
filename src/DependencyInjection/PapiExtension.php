@@ -84,6 +84,7 @@ class PapiExtension extends Extension
             $driver = $settings['driver'] ?? null;
             unset($settings['driver']);
             $factory = is_string($driver) ? $this->factoryNamedBy($name, $driver) : $this->installedFactoryOf($name);
+            $this->assertTakes(new $factory(), $name, $settings);
 
             if (!$container->hasDefinition($factory)) {
                 $container->register($factory, $factory);
@@ -97,6 +98,41 @@ class PapiExtension extends Extension
         if (isset($providers[$default])) {
             $container->setAlias(ProviderInterface::class, 'papi.provider.' . $default);
             $container->setAlias('papi.provider', 'papi.provider.' . $default);
+        }
+    }
+
+    /**
+     * Refuses at container build what the factory would refuse when the provider is first used:
+     * a setting it does not take, or a required one left out. Values are not looked at, since
+     * an environment variable has no value yet.
+     *
+     * @param array<string, mixed> $settings
+     *
+     * @throws ConfigurationException
+     */
+    private function assertTakes(ProviderFactoryInterface $factory, string $name, array $settings): void
+    {
+        $required = [];
+        $taken = [];
+
+        foreach ($factory->settings() as $setting) {
+            $taken[] = $setting->name;
+
+            if ($setting->required) {
+                $required[$setting->name] = $setting->description;
+            }
+        }
+
+        foreach (array_keys($settings) as $key) {
+            if (!in_array($key, $taken, true)) {
+                throw new ConfigurationException(sprintf('Provider "%s" has no setting "%s". It takes: %s.', $name, $key, implode(', ', $taken)));
+            }
+        }
+
+        foreach ($required as $key => $description) {
+            if (in_array($settings[$key] ?? null, [null, ''], true)) {
+                throw new ConfigurationException(sprintf('Provider "%s" needs the "%s" setting: %s.', $name, $key, $description));
+            }
         }
     }
 

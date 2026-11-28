@@ -14,14 +14,16 @@ composer require papi-ai/symfony papi-ai/anthropic
 
 ## Bundle Registration
 
-With Symfony Flex, the bundle is auto-registered. Otherwise add it to `config/bundles.php`:
+With Symfony Flex, `composer require` registers the bundle. Without Flex, add it to `config/bundles.php`:
 
 ```php
 return [
     // ...
-    PapiAI\Symfony\PapiBundle::class => ['all' => true],
+    PapiAI\Symfony\PapiAISymfonyBundle::class => ['all' => true],
 ];
 ```
+
+`PapiAI\Symfony\PapiBundle`, the name earlier versions asked for, still works.
 
 ## Configuration
 
@@ -191,6 +193,8 @@ framework:
             PapiAI\Symfony\Queue\RunAgentJob: async
 ```
 
+A job that fails is recorded as failed and then handed to Messenger, which retries it as the transport's retry strategy says. A rejected API key, a provider that cannot be built and a job naming no agent are not retried.
+
 A job names its agent by service ID: `PapiAI\Core\Contracts\AgentInterface` or `PapiAI\Core\Agent` for the configured one, or the class of any service implementing `AgentInterface`.
 
 ```php
@@ -230,6 +234,12 @@ papi:
     queue:
         status_pool: cache.papi_jobs
 ```
+
+## Upgrading to 0.16.1
+
+- A queued job that fails is now passed on to Messenger after its failure is recorded, so a worker retries it as the transport's retry strategy says and it ends in the failure transport if every attempt fails. Before, the failure was recorded and Messenger never heard of it. A rejected API key, a provider that cannot be built and a job naming no agent are not retried. A job handled in the same process, with no async route, still returns its ID and reports the failure through `status()`.
+- A setting the provider does not take, or a required one left out, now fails the container build, as this README has always said. It used to fail when the provider was first used.
+- Flex registers the bundle as `PapiAI\Symfony\PapiAISymfonyBundle`. An application that registered `PapiBundle` by hand needs no change.
 
 ## Upgrading to 0.16
 
