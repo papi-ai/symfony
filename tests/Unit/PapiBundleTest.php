@@ -12,17 +12,46 @@
 
 declare(strict_types=1);
 
+use PapiAI\Core\Contracts\ProviderInterface;
 use PapiAI\Symfony\DependencyInjection\Configuration;
 use PapiAI\Symfony\DependencyInjection\PapiExtension;
+use PapiAI\Symfony\PapiAISymfonyBundle;
 use PapiAI\Symfony\PapiBundle;
+use PapiAI\Symfony\Tests\Fixtures\PublicForTestsPass;
+use PapiAI\Symfony\Tests\Fixtures\TestProvider;
+use PapiAI\Symfony\Tests\Fixtures\TestProviderFactory;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\Definition\Processor;
+use Symfony\Component\DependencyInjection\Compiler\PassConfig;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 describe('PapiBundle', function () {
     it('can be instantiated', function () {
         $bundle = new PapiBundle();
 
         expect($bundle)->toBeInstanceOf(PapiBundle::class);
+    });
+
+    it('has a class under the name Symfony Flex looks for, so that requiring the package registers it', function () {
+        expect(is_file(dirname(__DIR__, 2) . '/src/PapiAISymfonyBundle.php'))->toBeTrue();
+        expect(new PapiAISymfonyBundle())->toBeInstanceOf(PapiBundle::class);
+        expect((new PapiAISymfonyBundle())->getContainerExtension()?->getAlias())->toBe('papi');
+    });
+
+    it('still builds a container when both bundle names are registered', function () {
+        $container = new ContainerBuilder();
+        $container->setParameter('kernel.project_dir', sys_get_temp_dir());
+
+        foreach ([new PapiBundle(), new PapiAISymfonyBundle()] as $bundle) {
+            $bundle->build($container);
+            $container->registerExtension(new PapiExtension([new TestProviderFactory()]));
+        }
+
+        $container->loadFromExtension('papi', ['default_provider' => 'test', 'providers' => ['test' => ['api_key' => 'k']]]);
+        $container->addCompilerPass(new PublicForTestsPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, -1000);
+        $container->compile();
+
+        expect($container->get(ProviderInterface::class))->toBeInstanceOf(TestProvider::class);
     });
 
     it('returns PapiExtension as container extension', function () {
