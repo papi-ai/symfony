@@ -56,7 +56,7 @@ class Configuration implements ConfigurationInterface
                     ->info('The entry under "providers" that the agent and ProviderInterface use; openai when configured, otherwise the first')
                 ->end()
                 ->arrayNode('providers')
-                    ->info('Settings by provider name, as each provider\'s factory takes them (api_key, model, effort, ...)')
+                    ->info('Settings by provider name, as each provider\'s factory takes them (api_key, model, effort, timeout, ...)')
                     ->useAttributeAsKey('name')
                     ->arrayPrototype()
                         ->ignoreExtraKeys(false)
