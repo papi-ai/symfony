@@ -56,6 +56,18 @@ papi:
 
 An entry is named after its provider (`openai`, `anthropic`, `google`, `grok`, `deepseek`, `mistral`, `groq`, `cohere`, `azure-openai`, `ollama`) and is built by that provider's own factory, so every setting the provider offers is available and nothing else is accepted. A provider that is not installed fails the container build. Leave `model` out to get the provider's current default.
 
+Every provider also takes its timeouts, in seconds. A call is given up on after `connect_timeout` (10) without a connection or `timeout` (600) in all, and a stream after `stream_idle_timeout` (300) of silence. The provider then throws `PapiAI\Core\Exception\TimeoutException`:
+
+```yaml
+papi:
+    providers:
+        anthropic:
+            api_key: '%env(ANTHROPIC_API_KEY)%'
+            connect_timeout: 5
+            timeout: 120
+            stream_idle_timeout: 60
+```
+
 `default_provider` is the entry the agent and `ProviderInterface` use. Left out, it is `openai` when configured, otherwise the first entry.
 
 An entry with a `driver` can take any name, which is how one provider is configured twice. The driver is the provider's factory class; a provider class works too, built by the factory beside it:
