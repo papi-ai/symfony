@@ -68,6 +68,8 @@ papi:
             stream_idle_timeout: 60
 ```
 
+The container build checks the names of a provider's settings, not their values. A timeout that is out of range, such as 0, passes the build and is refused when the provider is first built, with a `ConfigurationException`.
+
 `default_provider` is the entry the agent and `ProviderInterface` use. Left out, it is `openai` when configured, otherwise the first entry.
 
 An entry with a `driver` can take any name, which is how one provider is configured twice. The driver is the provider's factory class; a provider class works too, built by the factory beside it:
