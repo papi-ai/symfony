@@ -269,7 +269,7 @@ papi:
 
 ## Requirements
 
-- PHP 8.2+
+- PHP 8.3+
 - Symfony 6.4, 7 or 8
 - `papi-ai/papi-core`, which Composer installs alongside, and at least one provider package
 
