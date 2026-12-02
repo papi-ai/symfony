@@ -12,14 +12,16 @@ composer require papi-ai/symfony papi-ai/anthropic
 
 ## Bundle Registration
 
-With Symfony Flex, the bundle is auto-registered. Otherwise add it to `config/bundles.php`:
+With Symfony Flex, `composer require` registers the bundle. Without Flex, add it to `config/bundles.php`:
 
 ```php
 return [
     // ...
-    PapiAI\Symfony\PapiBundle::class => ['all' => true],
+    PapiAI\Symfony\PapiAISymfonyBundle::class => ['all' => true],
 ];
 ```
+
+`PapiAI\Symfony\PapiBundle`, the name earlier versions asked for, still works.
 
 ## Configuration
 
@@ -203,6 +205,8 @@ framework:
             PapiAI\Symfony\Queue\RunAgentJob: async
 ```
 
+A job that fails is recorded as failed and then handed to Messenger, which retries it as the transport's retry strategy says. A rejected API key, a provider that cannot be built and a job naming no agent are not retried.
+
 A job names its agent by service ID: `PapiAI\Core\Contracts\AgentInterface` or `PapiAI\Core\Agent` for the configured one, or the class of any service implementing `AgentInterface`.
 
 ```php
@@ -247,4 +251,4 @@ papi:
 
 - PHP 8.2+
 - Symfony 6.4, 7 or 8
-- `papi-ai/papi-core` ^0.15.4, and at least one provider package
+- `papi-ai/papi-core`, which Composer installs alongside, and at least one provider package
